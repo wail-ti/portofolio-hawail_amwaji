@@ -1,6 +1,6 @@
 # Portofolio Hawail Amwaji
 
-Portofolio pribadi untuk menampilkan identitas, pendidikan, keahlian, proyek, dan sertifikat. Website dibuat menggunakan HTML, CSS, dan JavaScript murni serta dapat dibuka langsung di browser.
+Portofolio pribadi untuk menampilkan identitas, pendidikan, keahlian, proyek, dan sertifikat. Formulir kontak menggunakan PHP dan MySQL/MariaDB untuk menyimpan pesan pengunjung.
 
 ## Informasi Pengembang
 
@@ -16,6 +16,8 @@ Portofolio pribadi untuk menampilkan identitas, pendidikan, keahlian, proyek, da
 - HTML5
 - CSS3
 - JavaScript
+- PHP
+- MySQL/MariaDB
 - Git dan GitHub
 - GitHub Pages
 
@@ -34,8 +36,11 @@ Portofolio pribadi untuk menampilkan identitas, pendidikan, keahlian, proyek, da
 ```text
 .
 |-- index.html
+|-- index.php
+|-- database.php
+|-- database.sql
 |-- assets/
-|   |-- foto-profil.png
+|   |-- foto-profil.webp
 |   |-- skillswap-project.jpeg
 |   |-- kasir-cafe-project.png
 |   `-- certificates/
@@ -48,22 +53,22 @@ Portofolio pribadi untuk menampilkan identitas, pendidikan, keahlian, proyek, da
 
 ## Cara Menjalankan
 
-### Menggunakan Browser
+### Menggunakan XAMPP
 
-1. Unduh atau clone repository.
-2. Masuk ke folder project.
-3. Buka file `index.html` menggunakan browser.
+1. Letakkan folder project di `C:\xampp\htdocs\portofolio`.
+2. Buka XAMPP Control Panel, lalu jalankan **Apache** dan **MySQL**.
+3. Buka `http://localhost/phpmyadmin`.
+4. Pilih tab **Import**, pilih file `database.sql` dari folder project, lalu tekan **Import**.
+5. Buka `http://localhost/portofolio/index.php`.
+6. Coba kirim formulir di bagian **Kontak**. Pesan akan masuk ke tabel `contact_messages` di database `portfolio_db`.
 
-### Menggunakan Live Server di VS Code
-
-1. Buka folder project di Visual Studio Code.
-2. Pasang ekstensi Live Server.
-3. Klik kanan file `index.html`.
-4. Pilih Open with Live Server.
+Pengaturan koneksi lokal ada di `database.php` (XAMPP di komputer ini: port `3307`, pengguna `root`, tanpa kata sandi). Jangan gunakan pengaturan default ini untuk server publik. Website GitHub Pages hanya melayani file statis dan tidak menjalankan PHP; formulir database memerlukan hosting yang mendukung PHP dan MySQL/MariaDB.
 
 ## Website
 
 https://wail-ti.github.io/portofolio-hawail_amwaji/
+
+Halaman GitHub Pages menggunakan versi statis `index.html`. Untuk mencoba formulir yang menyimpan pesan ke database, jalankan versi PHP melalui XAMPP seperti langkah di atas.
 
 ## Repository
 
