@@ -56,8 +56,6 @@ Portofolio pribadi untuk menampilkan identitas, pendidikan, keahlian, proyek, da
 
 https://wail-ti.github.io/portofolio-hawail_amwaji/
 
-Versi GitHub Pages bersifat statis. Penyimpanan pesan dan komentar ke database tersedia pada versi PHP lokal.
-
 ## Repository
 
 https://github.com/wail-ti/portofolio-hawail_amwaji
