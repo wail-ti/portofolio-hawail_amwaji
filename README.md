@@ -51,24 +51,11 @@ Portofolio pribadi untuk menampilkan identitas, pendidikan, keahlian, proyek, da
 `-- README.md
 ```
 
-## Cara Menjalankan
-
-### Menggunakan XAMPP
-
-1. Letakkan folder project di `C:\xampp\htdocs\portofolio`.
-2. Buka XAMPP Control Panel, lalu jalankan **Apache** dan **MySQL**.
-3. Buka `http://localhost/phpmyadmin`.
-4. Pilih tab **Import**, pilih file `database.sql` dari folder project, lalu tekan **Import**.
-5. Buka `http://localhost/portofolio/index.php`.
-6. Coba kirim formulir di bagian **Kontak**. Pesan akan masuk ke tabel `contact_messages` di database `portfolio_db`.
-
-Pengaturan koneksi lokal ada di `database.php` (XAMPP di komputer ini: port `3307`, pengguna `root`, tanpa kata sandi). Jangan gunakan pengaturan default ini untuk server publik. Website GitHub Pages hanya melayani file statis dan tidak menjalankan PHP; formulir database memerlukan hosting yang mendukung PHP dan MySQL/MariaDB.
-
 ## Website
 
 https://wail-ti.github.io/portofolio-hawail_amwaji/
 
-Halaman GitHub Pages menggunakan versi statis `index.html`. Untuk mencoba formulir yang menyimpan pesan ke database, jalankan versi PHP melalui XAMPP seperti langkah di atas.
+Versi GitHub Pages bersifat statis. Penyimpanan pesan ke database tersedia pada versi PHP lokal.
 
 ## Repository
 
