@@ -1023,6 +1023,7 @@ a {
 .contact-message-panel,
 .comment-panel {
     background: linear-gradient(145deg, rgba(25, 34, 52, 0.98), rgba(15, 23, 39, 0.98));
+    scroll-margin-top: 5.5rem;
 }
 
 .contact-intro h2,

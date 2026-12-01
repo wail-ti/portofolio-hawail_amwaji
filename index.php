@@ -116,7 +116,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $_SESSION[$stateKey] = $formState;
-    header('Location: index.php#contact', true, 303);
+    $redirectAnchor = $isCommentForm ? '#comment-form' : '#contact-message-panel';
+    header('Location: index.php' . $redirectAnchor, true, 303);
     exit;
 }
 
@@ -369,9 +370,9 @@ try {
                     </div>
                 </div>
 
-                <div class="contact-panel contact-message-panel">
+                <div id="contact-message-panel" class="contact-panel contact-message-panel">
                     <h2>Kirim Pesan</h2>
-                    <form class="contact-form" method="post" action="#contact">
+                    <form class="contact-form" method="post" action="#contact-message-panel">
                         <input type="hidden" name="form_type" value="contact">
                         <input type="hidden" name="csrf_token" value="<?php echo escapeHtml($_SESSION['contact_csrf_token']); ?>">
                         <?php if ($contactFormState['feedback'] !== ''): ?>
@@ -389,9 +390,9 @@ try {
                     </form>
                 </div>
 
-                <div class="contact-panel comment-panel">
+                <div id="comment-form" class="contact-panel comment-panel">
                     <h2>Tinggalkan Komentar</h2>
-                    <form class="contact-form comment-form" method="post" action="#contact">
+                    <form class="contact-form comment-form" method="post" action="#comment-form">
                         <input type="hidden" name="form_type" value="comment">
                         <input type="hidden" name="csrf_token" value="<?php echo escapeHtml($_SESSION['contact_csrf_token']); ?>">
                         <?php if ($commentFormState['feedback'] !== ''): ?>
