@@ -1,0 +1,2 @@
+/uploads/comments/*
+!/uploads/comments/.htaccess

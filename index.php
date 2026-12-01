@@ -5,6 +5,87 @@ if (!isset($_SESSION['contact_csrf_token'])) {
     $_SESSION['contact_csrf_token'] = bin2hex(random_bytes(32));
 }
 
+function escapeHtml(string $value): string
+{
+    return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function storeCommentPhoto(array $upload): ?string
+{
+    $error = $upload['error'] ?? UPLOAD_ERR_NO_FILE;
+
+    if (!is_int($error)) {
+        throw new RuntimeException('Data foto tidak valid.');
+    }
+
+    if ($error === UPLOAD_ERR_NO_FILE) {
+        return null;
+    }
+
+    if ($error !== UPLOAD_ERR_OK) {
+        if ($error === UPLOAD_ERR_INI_SIZE || $error === UPLOAD_ERR_FORM_SIZE) {
+            throw new RuntimeException('Ukuran foto maksimal 5 MB.');
+        }
+
+        throw new RuntimeException('Foto gagal diunggah. Silakan coba kembali.');
+    }
+
+    $temporaryPath = $upload['tmp_name'] ?? '';
+    $fileSize = $upload['size'] ?? 0;
+
+    if (!is_string($temporaryPath) || !is_uploaded_file($temporaryPath)) {
+        throw new RuntimeException('File foto tidak valid.');
+    }
+
+    if (!is_int($fileSize) || $fileSize < 1 || $fileSize > 5 * 1024 * 1024) {
+        throw new RuntimeException('Ukuran foto maksimal 5 MB.');
+    }
+
+    $mimeType = (new finfo(FILEINFO_MIME_TYPE))->file($temporaryPath);
+    $extensions = [
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/webp' => 'webp',
+    ];
+
+    if (!is_string($mimeType) || !isset($extensions[$mimeType])) {
+        throw new RuntimeException('Foto harus berformat JPG, PNG, atau WebP.');
+    }
+
+    $uploadDirectory = __DIR__ . '/uploads/comments';
+
+    if (!is_dir($uploadDirectory) && !mkdir($uploadDirectory, 0755, true) && !is_dir($uploadDirectory)) {
+        throw new RuntimeException('Folder penyimpanan foto tidak dapat dibuat.');
+    }
+
+    $fileName = bin2hex(random_bytes(16)) . '.' . $extensions[$mimeType];
+
+    if (!move_uploaded_file($temporaryPath, $uploadDirectory . '/' . $fileName)) {
+        throw new RuntimeException('Foto tidak dapat disimpan. Silakan coba kembali.');
+    }
+
+    return 'uploads/comments/' . $fileName;
+}
+
+function savePortfolioMessage(
+    string $type,
+    string $name,
+    string $email,
+    string $message,
+    ?string $profileImage
+): void {
+    require_once __DIR__ . '/database.php';
+
+    $database = connectToDatabase();
+    $statement = $database->prepare(
+        'INSERT INTO contact_messages (entry_type, name, email, message, profile_image) VALUES (?, ?, ?, ?, ?)'
+    );
+    $statement->bind_param('sssss', $type, $name, $email, $message, $profileImage);
+    $statement->execute();
+    $statement->close();
+    $database->close();
+}
+
 $contactFormState = [
     'feedback' => '',
     'isError' => false,
@@ -12,68 +93,110 @@ $contactFormState = [
     'email' => '',
     'message' => '',
 ];
+$commentFormState = [
+    'feedback' => '',
+    'isError' => false,
+    'name' => '',
+    'message' => '',
+];
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['contact_submit'])) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $submittedType = $_POST['form_type'] ?? '';
+    $isContactForm = $submittedType === 'contact';
+    $isCommentForm = $submittedType === 'comment';
+    $stateKey = $isCommentForm ? 'comment_form_state' : 'contact_form_state';
+    $formState = [
+        'feedback' => '',
+        'isError' => false,
+        'name' => '',
+        'email' => '',
+        'message' => '',
+    ];
     $name = $_POST['name'] ?? '';
     $email = $_POST['email'] ?? '';
     $message = $_POST['message'] ?? '';
     $token = $_POST['csrf_token'] ?? '';
 
-    $contactFormState['name'] = is_string($name) ? trim($name) : '';
-    $contactFormState['email'] = is_string($email) ? trim($email) : '';
-    $contactFormState['message'] = is_string($message) ? trim($message) : '';
+    $formState['name'] = is_string($name) ? trim($name) : '';
+    $formState['email'] = is_string($email) ? trim($email) : '';
+    $formState['message'] = is_string($message) ? trim($message) : '';
 
-    if (!is_string($token) || !hash_equals($_SESSION['contact_csrf_token'], $token)) {
-        $contactFormState['feedback'] = 'Sesi formulir tidak valid. Muat ulang halaman lalu coba kembali.';
-        $contactFormState['isError'] = true;
+    if (!is_string($submittedType) || (!$isContactForm && !$isCommentForm)) {
+        $formState['feedback'] = 'Formulir tidak dikenali.';
+        $formState['isError'] = true;
+    } elseif (!is_string($token) || !hash_equals($_SESSION['contact_csrf_token'], $token)) {
+        $formState['feedback'] = 'Sesi formulir tidak valid. Muat ulang halaman lalu coba kembali.';
+        $formState['isError'] = true;
     } elseif (
-        $contactFormState['name'] === ''
-        || mb_strlen($contactFormState['name'], 'UTF-8') > 100
+        $formState['name'] === ''
+        || mb_strlen($formState['name'], 'UTF-8') > 100
     ) {
-        $contactFormState['feedback'] = 'Nama wajib diisi dan maksimal 100 karakter.';
-        $contactFormState['isError'] = true;
+        $formState['feedback'] = 'Nama wajib diisi dan maksimal 100 karakter.';
+        $formState['isError'] = true;
     } elseif (
-        !filter_var($contactFormState['email'], FILTER_VALIDATE_EMAIL)
-        || mb_strlen($contactFormState['email'], 'UTF-8') > 254
+        $isContactForm
+        && (
+            !filter_var($formState['email'], FILTER_VALIDATE_EMAIL)
+            || mb_strlen($formState['email'], 'UTF-8') > 254
+        )
     ) {
-        $contactFormState['feedback'] = 'Masukkan alamat email yang valid (maksimal 254 karakter).';
-        $contactFormState['isError'] = true;
+        $formState['feedback'] = 'Masukkan alamat email yang valid (maksimal 254 karakter).';
+        $formState['isError'] = true;
     } elseif (
-        $contactFormState['message'] === ''
-        || mb_strlen($contactFormState['message'], 'UTF-8') > 5000
+        $formState['message'] === ''
+        || mb_strlen($formState['message'], 'UTF-8') > 5000
     ) {
-        $contactFormState['feedback'] = 'Pesan wajib diisi dan maksimal 5.000 karakter.';
-        $contactFormState['isError'] = true;
+        $formState['feedback'] = 'Pesan wajib diisi dan maksimal 5.000 karakter.';
+        $formState['isError'] = true;
     } else {
-        require_once __DIR__ . '/database.php';
+        $profileImage = null;
+        $entryType = $isCommentForm ? 'comment' : 'contact';
+        $entryEmail = $isContactForm ? $formState['email'] : '';
 
         try {
-            $database = connectToDatabase();
-            $statement = $database->prepare(
-                'INSERT INTO contact_messages (name, email, message) VALUES (?, ?, ?)'
-            );
-            $statement->bind_param(
-                'sss',
-                $contactFormState['name'],
-                $contactFormState['email'],
-                $contactFormState['message']
-            );
-            $statement->execute();
-            $statement->close();
-            $database->close();
+            if ($isCommentForm) {
+                $upload = $_FILES['profile_photo'] ?? [];
 
-            $contactFormState['feedback'] = 'Terima kasih, pesan Anda berhasil disimpan.';
-            $contactFormState['name'] = '';
-            $contactFormState['email'] = '';
-            $contactFormState['message'] = '';
+                if (!is_array($upload)) {
+                    throw new RuntimeException('Data foto tidak valid.');
+                }
+
+                $profileImage = storeCommentPhoto($upload);
+            }
+
+            savePortfolioMessage(
+                $entryType,
+                $formState['name'],
+                $entryEmail,
+                $formState['message'],
+                $profileImage
+            );
+
+            $formState['feedback'] = $isCommentForm
+                ? 'Komentar berhasil dikirim.'
+                : 'Terima kasih, pesan Anda berhasil disimpan.';
+            $formState['name'] = '';
+            $formState['email'] = '';
+            $formState['message'] = '';
+        } catch (RuntimeException $exception) {
+            $formState['feedback'] = $exception->getMessage();
+            $formState['isError'] = true;
         } catch (mysqli_sql_exception $exception) {
-            error_log('Contact form database error: ' . $exception->getMessage());
-            $contactFormState['feedback'] = 'Pesan belum bisa disimpan. Pastikan MySQL aktif dan database sudah disiapkan.';
-            $contactFormState['isError'] = true;
+            if ($profileImage !== null) {
+                $savedPhoto = __DIR__ . '/' . $profileImage;
+
+                if (is_file($savedPhoto) && !unlink($savedPhoto)) {
+                    error_log('Could not remove unreferenced comment photo: ' . $savedPhoto);
+                }
+            }
+
+            error_log('Portfolio form database error: ' . $exception->getMessage());
+            $formState['feedback'] = 'Data belum bisa disimpan. Pastikan MySQL aktif dan database sudah disiapkan.';
+            $formState['isError'] = true;
         }
     }
 
-    $_SESSION['contact_form_state'] = $contactFormState;
+    $_SESSION[$stateKey] = $formState;
     header('Location: index.php#contact', true, 303);
     exit;
 }
@@ -83,9 +206,30 @@ if (isset($_SESSION['contact_form_state']) && is_array($_SESSION['contact_form_s
     unset($_SESSION['contact_form_state']);
 }
 
-function escapeHtml(string $value): string
-{
-    return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+if (isset($_SESSION['comment_form_state']) && is_array($_SESSION['comment_form_state'])) {
+    $commentFormState = array_merge($commentFormState, $_SESSION['comment_form_state']);
+    unset($_SESSION['comment_form_state']);
+}
+
+$comments = [];
+$commentListError = '';
+
+try {
+    require_once __DIR__ . '/database.php';
+    $database = connectToDatabase();
+    $result = $database->query(
+        "SELECT name, message, profile_image, created_at FROM contact_messages WHERE entry_type = 'comment' ORDER BY id DESC LIMIT 20"
+    );
+
+    while ($comment = $result->fetch_assoc()) {
+        $comments[] = $comment;
+    }
+
+    $result->free();
+    $database->close();
+} catch (mysqli_sql_exception $exception) {
+    error_log('Comment list database error: ' . $exception->getMessage());
+    $commentListError = 'Komentar belum dapat dimuat. Pastikan database sudah disiapkan.';
 }
 ?>
 <!DOCTYPE html>
@@ -271,52 +415,104 @@ function escapeHtml(string $value): string
         </section>
 
         <section id="contact" class="contact-section">
-            <div class="contact-inner">
-                <p class="section-kicker">06 / TERHUBUNG</p>
-                <h2>Punya ide?<br><span>Mari berbincang.</span></h2>
-                <div class="social-links">
-                    <a href="mailto:wailmayor24@gmail.com">
-                        <svg class="social-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <rect x="3" y="5" width="18" height="14" rx="2"></rect>
-                            <path d="m4 7 8 6 8-6"></path>
-                        </svg>
-                        <span>wailmayor24@gmail.com</span>
-                        <span class="social-arrow" aria-hidden="true">↗</span>
-                    </a>
-                    <a href="https://github.com/wail-ti" target="_blank" rel="noopener noreferrer">
-                        <svg class="social-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48l-.01-1.69c-2.78.61-3.37-1.18-3.37-1.18-.46-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.9 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.64-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.99 1.03-2.69-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.03A9.55 9.55 0 0 1 12 7.98c.85 0 1.71.11 2.51.34 1.91-1.3 2.75-1.03 2.75-1.03.55 1.38.2 2.4.1 2.65.64.7 1.03 1.6 1.03 2.69 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.86l-.01 2.59c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"></path>
-                        </svg>
-                        <span>@wail-ti</span>
-                        <span class="social-arrow" aria-hidden="true">↗</span>
-                    </a>
-                    <a href="https://www.instagram.com/amwjs.il_/" target="_blank" rel="noopener noreferrer">
-                        <svg class="social-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <rect x="3" y="3" width="18" height="18" rx="5"></rect>
-                            <circle cx="12" cy="12" r="4"></circle>
-                            <circle cx="17.5" cy="6.5" r="1" class="icon-fill"></circle>
-                        </svg>
-                        <span>@amwjs.il_</span>
-                        <span class="social-arrow" aria-hidden="true">↗</span>
-                    </a>
+            <div class="contact-grid">
+                <div class="contact-panel contact-info-panel">
+                    <div class="contact-intro">
+                        <p class="section-kicker">06 / TERHUBUNG</p>
+                        <h2>Hubungi Saya</h2>
+                        <p>Ada yang mau didiskusikan? Langsung kirim pesan aja ya.</p>
+                    </div>
+                    <div class="social-links">
+                        <a href="mailto:wailmayor24@gmail.com">
+                            <svg class="social-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+                                <path d="m4 7 8 6 8-6"></path>
+                            </svg>
+                            <span>wailmayor24@gmail.com</span>
+                            <span class="social-arrow" aria-hidden="true">↗</span>
+                        </a>
+                        <a href="https://github.com/wail-ti" target="_blank" rel="noopener noreferrer">
+                            <svg class="social-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48l-.01-1.69c-2.78.61-3.37-1.18-3.37-1.18-.46-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.9 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.64-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.99 1.03-2.69-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.03A9.55 9.55 0 0 1 12 7.98c.85 0 1.71.11 2.51.34 1.91-1.3 2.75-1.03 2.75-1.03.55 1.38.2 2.4.1 2.65.64.7 1.03 1.6 1.03 2.69 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.86l-.01 2.59c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"></path>
+                            </svg>
+                            <span>@wail-ti</span>
+                            <span class="social-arrow" aria-hidden="true">↗</span>
+                        </a>
+                        <a href="https://www.instagram.com/amwjs.il_/" target="_blank" rel="noopener noreferrer">
+                            <svg class="social-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                <rect x="3" y="3" width="18" height="18" rx="5"></rect>
+                                <circle cx="12" cy="12" r="4"></circle>
+                                <circle cx="17.5" cy="6.5" r="1" class="icon-fill"></circle>
+                            </svg>
+                            <span>@amwjs.il_</span>
+                            <span class="social-arrow" aria-hidden="true">↗</span>
+                        </a>
+                    </div>
+                    <form class="contact-form" method="post" action="#contact">
+                        <input type="hidden" name="form_type" value="contact">
+                        <input type="hidden" name="csrf_token" value="<?php echo escapeHtml($_SESSION['contact_csrf_token']); ?>">
+                        <?php if ($contactFormState['feedback'] !== ''): ?>
+                            <p class="contact-feedback<?php echo $contactFormState['isError'] ? ' contact-feedback-error' : ''; ?>" role="<?php echo $contactFormState['isError'] ? 'alert' : 'status'; ?>">
+                                <?php echo escapeHtml($contactFormState['feedback']); ?>
+                            </p>
+                        <?php endif; ?>
+                        <label for="contact-name">Nama</label>
+                        <input id="contact-name" name="name" type="text" placeholder="Nama Anda" maxlength="100" autocomplete="name" value="<?php echo escapeHtml($contactFormState['name']); ?>" required>
+                        <label for="contact-email">Email</label>
+                        <input id="contact-email" name="email" type="email" placeholder="Email Anda" maxlength="254" autocomplete="email" value="<?php echo escapeHtml($contactFormState['email']); ?>" required>
+                        <label for="contact-message">Pesan</label>
+                        <textarea id="contact-message" name="message" rows="5" placeholder="Pesan Anda" maxlength="5000" required><?php echo escapeHtml($contactFormState['message']); ?></textarea>
+                        <button class="contact-submit" type="submit">Kirim Pesan</button>
+                    </form>
                 </div>
-                <form class="contact-form" method="post" action="#contact">
-                    <h3>Kirim pesan</h3>
-                    <p class="contact-form-description">Pesan Anda akan disimpan di database portofolio ini.</p>
-                    <?php if ($contactFormState['feedback'] !== ''): ?>
-                        <p class="contact-feedback<?php echo $contactFormState['isError'] ? ' contact-feedback-error' : ''; ?>" role="<?php echo $contactFormState['isError'] ? 'alert' : 'status'; ?>">
-                            <?php echo escapeHtml($contactFormState['feedback']); ?>
-                        </p>
-                    <?php endif; ?>
-                    <input type="hidden" name="csrf_token" value="<?php echo escapeHtml($_SESSION['contact_csrf_token']); ?>">
-                    <label for="contact-name">Nama</label>
-                    <input id="contact-name" name="name" type="text" maxlength="100" autocomplete="name" value="<?php echo escapeHtml($contactFormState['name']); ?>" required>
-                    <label for="contact-email">Email</label>
-                    <input id="contact-email" name="email" type="email" maxlength="254" autocomplete="email" value="<?php echo escapeHtml($contactFormState['email']); ?>" required>
-                    <label for="contact-message">Pesan</label>
-                    <textarea id="contact-message" name="message" rows="5" maxlength="5000" required><?php echo escapeHtml($contactFormState['message']); ?></textarea>
-                    <button class="contact-submit" type="submit" name="contact_submit" value="1">Simpan pesan</button>
-                </form>
+
+                <div class="contact-panel comment-panel">
+                    <h2>Tinggalkan Komentar</h2>
+                    <form class="contact-form comment-form" method="post" action="#contact" enctype="multipart/form-data">
+                        <input type="hidden" name="form_type" value="comment">
+                        <input type="hidden" name="csrf_token" value="<?php echo escapeHtml($_SESSION['contact_csrf_token']); ?>">
+                        <?php if ($commentFormState['feedback'] !== ''): ?>
+                            <p class="contact-feedback<?php echo $commentFormState['isError'] ? ' contact-feedback-error' : ''; ?>" role="<?php echo $commentFormState['isError'] ? 'alert' : 'status'; ?>">
+                                <?php echo escapeHtml($commentFormState['feedback']); ?>
+                            </p>
+                        <?php endif; ?>
+                        <label for="comment-name">Nama</label>
+                        <input id="comment-name" name="name" type="text" placeholder="Masukkan nama kamu" maxlength="100" autocomplete="name" value="<?php echo escapeHtml($commentFormState['name']); ?>" required>
+                        <label for="comment-message">Komentar</label>
+                        <textarea id="comment-message" name="message" rows="5" placeholder="Tulis komentar kamu di sini..." maxlength="5000" required><?php echo escapeHtml($commentFormState['message']); ?></textarea>
+                        <label for="comment-photo">Foto Profil (opsional)</label>
+                        <input id="comment-photo" name="profile_photo" type="file" accept="image/jpeg,image/png,image/webp">
+                        <p class="upload-hint">Format JPG, PNG, atau WebP. Maks. ukuran file 5 MB.</p>
+                        <button class="contact-submit" type="submit">Kirim Komentar</button>
+                    </form>
+
+                    <div class="comment-list" aria-live="polite">
+                        <?php if ($commentListError !== ''): ?>
+                            <p class="contact-feedback contact-feedback-error" role="alert"><?php echo escapeHtml($commentListError); ?></p>
+                        <?php elseif (count($comments) === 0): ?>
+                            <p class="comments-empty">Belum ada komentar. Jadilah yang pertama!</p>
+                        <?php else: ?>
+                            <?php foreach ($comments as $comment): ?>
+                                <article class="comment-item">
+                                    <div class="comment-avatar">
+                                        <?php if (is_string($comment['profile_image']) && $comment['profile_image'] !== ''): ?>
+                                            <img src="<?php echo escapeHtml($comment['profile_image']); ?>" alt="" loading="lazy">
+                                        <?php else: ?>
+                                            <span aria-hidden="true"><?php echo escapeHtml(mb_substr($comment['name'], 0, 1, 'UTF-8')); ?></span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <div class="comment-content">
+                                        <div class="comment-meta">
+                                            <strong><?php echo escapeHtml($comment['name']); ?></strong>
+                                            <time datetime="<?php echo escapeHtml($comment['created_at']); ?>"><?php echo escapeHtml(date('d/m/Y', strtotime($comment['created_at']))); ?></time>
+                                        </div>
+                                        <p><?php echo nl2br(escapeHtml($comment['message'])); ?></p>
+                                    </div>
+                                </article>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </div>
+                </div>
             </div>
             <footer class="site-footer">
                 <span>© 2026 Hawail Amwaji</span>

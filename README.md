@@ -1,6 +1,6 @@
 # Portofolio Hawail Amwaji
 
-Portofolio pribadi untuk menampilkan identitas, pendidikan, keahlian, proyek, dan sertifikat. Formulir kontak menggunakan PHP dan MySQL/MariaDB untuk menyimpan pesan pengunjung.
+Portofolio pribadi untuk menampilkan identitas, pendidikan, keahlian, proyek, dan sertifikat. Formulir kontak dan komentar menggunakan PHP serta MySQL/MariaDB untuk menyimpan pesan pengunjung.
 
 ## Informasi Pengembang
 
@@ -29,12 +29,14 @@ Portofolio pribadi untuk menampilkan identitas, pendidikan, keahlian, proyek, da
 - Proyek SkillSwap
 - Proyek Kasir Cafe
 - Sertifikat kegiatan
+- Formulir kontak dan komentar dengan unggah foto profil opsional
 - Informasi kontak
 
 ## Struktur Project
 
 ```text
 .
+|-- .gitignore
 |-- index.html
 |-- index.php
 |-- database.php
@@ -44,6 +46,9 @@ Portofolio pribadi untuk menampilkan identitas, pendidikan, keahlian, proyek, da
 |   |-- skillswap-project.jpeg
 |   |-- kasir-cafe-project.png
 |   `-- certificates/
+|-- uploads/
+|   `-- comments/
+|       `-- .htaccess
 |-- css/
 |   `-- style.css
 |-- js/
@@ -55,7 +60,7 @@ Portofolio pribadi untuk menampilkan identitas, pendidikan, keahlian, proyek, da
 
 https://wail-ti.github.io/portofolio-hawail_amwaji/
 
-Versi GitHub Pages bersifat statis. Penyimpanan pesan ke database tersedia pada versi PHP lokal.
+Versi GitHub Pages bersifat statis. Penyimpanan pesan dan komentar ke database tersedia pada versi PHP lokal.
 
 ## Repository
 
