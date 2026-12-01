@@ -998,9 +998,9 @@ a {
     margin: 0 auto;
     padding-bottom: 3.5rem;
     display: grid;
-    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.3fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1.2rem;
-    align-items: start;
+    align-items: stretch;
 }
 
 .contact-panel {
@@ -1013,13 +1013,20 @@ a {
 
 .contact-info-panel {
     background: linear-gradient(145deg, rgba(42, 57, 88, 0.96), rgba(24, 36, 60, 0.96));
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2rem;
 }
 
+.contact-message-panel,
 .comment-panel {
     background: linear-gradient(145deg, rgba(25, 34, 52, 0.98), rgba(15, 23, 39, 0.98));
 }
 
 .contact-intro h2,
+.contact-message-panel > h2,
 .comment-panel > h2 {
     margin: 0.6rem 0;
     color: var(--navy);
@@ -1034,7 +1041,9 @@ a {
 }
 
 .contact-info-panel .social-links {
-    justify-content: flex-start;
+    flex: 1 1 auto;
+    justify-content: flex-end;
+    margin-top: 0;
 }
 
 .contact-info-panel .social-links a {
@@ -1358,6 +1367,17 @@ button:focus-visible {
     .project-grid,
     .certificate-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .contact-info-panel {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .contact-info-panel .social-links {
+        justify-content: flex-start;
+        margin-top: 0.7rem;
     }
 }
 

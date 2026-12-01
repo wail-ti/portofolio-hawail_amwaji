@@ -367,6 +367,10 @@ try {
                             <span class="social-arrow" aria-hidden="true">↗</span>
                         </a>
                     </div>
+                </div>
+
+                <div class="contact-panel contact-message-panel">
+                    <h2>Kirim Pesan</h2>
                     <form class="contact-form" method="post" action="#contact">
                         <input type="hidden" name="form_type" value="contact">
                         <input type="hidden" name="csrf_token" value="<?php echo escapeHtml($_SESSION['contact_csrf_token']); ?>">
