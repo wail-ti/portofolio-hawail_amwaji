@@ -29,14 +29,13 @@ Portofolio pribadi untuk menampilkan identitas, pendidikan, keahlian, proyek, da
 - Proyek SkillSwap
 - Proyek Kasir Cafe
 - Sertifikat kegiatan
-- Formulir kontak dan komentar dengan unggah foto profil opsional
+- Formulir kontak dan komentar
 - Informasi kontak
 
 ## Struktur Project
 
 ```text
 .
-|-- .gitignore
 |-- index.html
 |-- index.php
 |-- database.php
@@ -46,9 +45,6 @@ Portofolio pribadi untuk menampilkan identitas, pendidikan, keahlian, proyek, da
 |   |-- skillswap-project.jpeg
 |   |-- kasir-cafe-project.png
 |   `-- certificates/
-|-- uploads/
-|   `-- comments/
-|       `-- .htaccess
 |-- css/
 |   `-- style.css
 |-- js/

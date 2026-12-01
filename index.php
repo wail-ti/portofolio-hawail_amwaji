@@ -10,77 +10,19 @@ function escapeHtml(string $value): string
     return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
-function storeCommentPhoto(array $upload): ?string
-{
-    $error = $upload['error'] ?? UPLOAD_ERR_NO_FILE;
-
-    if (!is_int($error)) {
-        throw new RuntimeException('Data foto tidak valid.');
-    }
-
-    if ($error === UPLOAD_ERR_NO_FILE) {
-        return null;
-    }
-
-    if ($error !== UPLOAD_ERR_OK) {
-        if ($error === UPLOAD_ERR_INI_SIZE || $error === UPLOAD_ERR_FORM_SIZE) {
-            throw new RuntimeException('Ukuran foto maksimal 5 MB.');
-        }
-
-        throw new RuntimeException('Foto gagal diunggah. Silakan coba kembali.');
-    }
-
-    $temporaryPath = $upload['tmp_name'] ?? '';
-    $fileSize = $upload['size'] ?? 0;
-
-    if (!is_string($temporaryPath) || !is_uploaded_file($temporaryPath)) {
-        throw new RuntimeException('File foto tidak valid.');
-    }
-
-    if (!is_int($fileSize) || $fileSize < 1 || $fileSize > 5 * 1024 * 1024) {
-        throw new RuntimeException('Ukuran foto maksimal 5 MB.');
-    }
-
-    $mimeType = (new finfo(FILEINFO_MIME_TYPE))->file($temporaryPath);
-    $extensions = [
-        'image/jpeg' => 'jpg',
-        'image/png' => 'png',
-        'image/webp' => 'webp',
-    ];
-
-    if (!is_string($mimeType) || !isset($extensions[$mimeType])) {
-        throw new RuntimeException('Foto harus berformat JPG, PNG, atau WebP.');
-    }
-
-    $uploadDirectory = __DIR__ . '/uploads/comments';
-
-    if (!is_dir($uploadDirectory) && !mkdir($uploadDirectory, 0755, true) && !is_dir($uploadDirectory)) {
-        throw new RuntimeException('Folder penyimpanan foto tidak dapat dibuat.');
-    }
-
-    $fileName = bin2hex(random_bytes(16)) . '.' . $extensions[$mimeType];
-
-    if (!move_uploaded_file($temporaryPath, $uploadDirectory . '/' . $fileName)) {
-        throw new RuntimeException('Foto tidak dapat disimpan. Silakan coba kembali.');
-    }
-
-    return 'uploads/comments/' . $fileName;
-}
-
 function savePortfolioMessage(
     string $type,
     string $name,
     string $email,
-    string $message,
-    ?string $profileImage
+    string $message
 ): void {
     require_once __DIR__ . '/database.php';
 
     $database = connectToDatabase();
     $statement = $database->prepare(
-        'INSERT INTO contact_messages (entry_type, name, email, message, profile_image) VALUES (?, ?, ?, ?, ?)'
+        'INSERT INTO contact_messages (entry_type, name, email, message) VALUES (?, ?, ?, ?)'
     );
-    $statement->bind_param('sssss', $type, $name, $email, $message, $profileImage);
+    $statement->bind_param('ssss', $type, $name, $email, $message);
     $statement->execute();
     $statement->close();
     $database->close();
@@ -149,27 +91,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $formState['feedback'] = 'Pesan wajib diisi dan maksimal 5.000 karakter.';
         $formState['isError'] = true;
     } else {
-        $profileImage = null;
         $entryType = $isCommentForm ? 'comment' : 'contact';
         $entryEmail = $isContactForm ? $formState['email'] : '';
 
         try {
-            if ($isCommentForm) {
-                $upload = $_FILES['profile_photo'] ?? [];
-
-                if (!is_array($upload)) {
-                    throw new RuntimeException('Data foto tidak valid.');
-                }
-
-                $profileImage = storeCommentPhoto($upload);
-            }
-
             savePortfolioMessage(
                 $entryType,
                 $formState['name'],
                 $entryEmail,
-                $formState['message'],
-                $profileImage
+                $formState['message']
             );
 
             $formState['feedback'] = $isCommentForm
@@ -178,18 +108,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $formState['name'] = '';
             $formState['email'] = '';
             $formState['message'] = '';
-        } catch (RuntimeException $exception) {
-            $formState['feedback'] = $exception->getMessage();
-            $formState['isError'] = true;
         } catch (mysqli_sql_exception $exception) {
-            if ($profileImage !== null) {
-                $savedPhoto = __DIR__ . '/' . $profileImage;
-
-                if (is_file($savedPhoto) && !unlink($savedPhoto)) {
-                    error_log('Could not remove unreferenced comment photo: ' . $savedPhoto);
-                }
-            }
-
             error_log('Portfolio form database error: ' . $exception->getMessage());
             $formState['feedback'] = 'Data belum bisa disimpan. Pastikan MySQL aktif dan database sudah disiapkan.';
             $formState['isError'] = true;
@@ -218,7 +137,7 @@ try {
     require_once __DIR__ . '/database.php';
     $database = connectToDatabase();
     $result = $database->query(
-        "SELECT name, message, profile_image, created_at FROM contact_messages WHERE entry_type = 'comment' ORDER BY id DESC LIMIT 20"
+        "SELECT name, message, created_at FROM contact_messages WHERE entry_type = 'comment' ORDER BY id DESC LIMIT 20"
     );
 
     while ($comment = $result->fetch_assoc()) {
@@ -468,7 +387,7 @@ try {
 
                 <div class="contact-panel comment-panel">
                     <h2>Tinggalkan Komentar</h2>
-                    <form class="contact-form comment-form" method="post" action="#contact" enctype="multipart/form-data">
+                    <form class="contact-form comment-form" method="post" action="#contact">
                         <input type="hidden" name="form_type" value="comment">
                         <input type="hidden" name="csrf_token" value="<?php echo escapeHtml($_SESSION['contact_csrf_token']); ?>">
                         <?php if ($commentFormState['feedback'] !== ''): ?>
@@ -480,9 +399,6 @@ try {
                         <input id="comment-name" name="name" type="text" placeholder="Masukkan nama kamu" maxlength="100" autocomplete="name" value="<?php echo escapeHtml($commentFormState['name']); ?>" required>
                         <label for="comment-message">Komentar</label>
                         <textarea id="comment-message" name="message" rows="5" placeholder="Tulis komentar kamu di sini..." maxlength="5000" required><?php echo escapeHtml($commentFormState['message']); ?></textarea>
-                        <label for="comment-photo">Foto Profil (opsional)</label>
-                        <input id="comment-photo" name="profile_photo" type="file" accept="image/jpeg,image/png,image/webp">
-                        <p class="upload-hint">Format JPG, PNG, atau WebP. Maks. ukuran file 5 MB.</p>
                         <button class="contact-submit" type="submit">Kirim Komentar</button>
                     </form>
 
@@ -495,11 +411,7 @@ try {
                             <?php foreach ($comments as $comment): ?>
                                 <article class="comment-item">
                                     <div class="comment-avatar">
-                                        <?php if (is_string($comment['profile_image']) && $comment['profile_image'] !== ''): ?>
-                                            <img src="<?php echo escapeHtml($comment['profile_image']); ?>" alt="" loading="lazy">
-                                        <?php else: ?>
-                                            <span aria-hidden="true"><?php echo escapeHtml(mb_substr($comment['name'], 0, 1, 'UTF-8')); ?></span>
-                                        <?php endif; ?>
+                                        <span aria-hidden="true"><?php echo escapeHtml(mb_substr($comment['name'], 0, 1, 'UTF-8')); ?></span>
                                     </div>
                                     <div class="comment-content">
                                         <div class="comment-meta">
